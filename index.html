@@ -70,9 +70,10 @@ aside canvas{display:block;width:100%;margin:auto}
 #nick{flex:1;height:44px;border:0;border-radius:8px;padding:0 10px;font:500 16px/1 inherit;font-family:inherit;background:#fff;color:#14181c;user-select:text;-webkit-user-select:text}
 #send{background:var(--strip);color:#14181c;border-radius:8px;padding:0 12px;height:44px;flex:none}
 #rb{background:#3a4249;color:#fff;border-radius:10px;min-height:44px;padding:0 18px;font-size:15px;flex:none}#rb[hidden]{display:none}
-#rm:empty,#rank:empty{display:none}
+#my{font:400 24px/1.2 "Black Han Sans","IBM Plex Sans KR",sans-serif!important;color:#ffd21f}
+#my:empty,#rm:empty,#rank:empty{display:none}
 #rank{list-style:none;margin:0;padding:0;width:100%;max-width:280px;font-size:14px;flex:none}
-#rank li{display:grid;grid-template-columns:1.7em minmax(0,1fr) auto;gap:6px;padding:5px 6px;text-align:left;border-bottom:1px solid #ffffff26}
+#rank li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:6px;padding:5px 6px;text-align:left;border-bottom:1px solid #ffffff26}
 #rank span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rank b{font-variant-numeric:tabular-nums}
 #rank .me{background:var(--strip);color:#14181c;border-radius:5px}
 #go{background:var(--red);color:#fff;border-radius:10px;min-height:50px;padding:0 24px;font-size:19px;flex:none}
@@ -92,7 +93,7 @@ aside canvas{display:block;width:100%;margin:auto}
       <dl id="keys"></dl>
       <form id="rf" hidden><label for="nick">학번을 적고 랭킹에 등록하세요</label><input id="nick" maxlength="10" inputmode="numeric" placeholder="학번" autocomplete="off"><button id="send">등록</button></form>
       <button id="go">출근 시작</button><button id="rb" type="button">랭킹 보기</button>
-      <p id="rm" role="status"></p><ol id="rank"></ol></div>
+      <p id="my" role="status"></p><p id="rm" role="status"></p><ol id="rank"></ol></div>
   </section>
   <aside>
     <div><span>다음 승객</span><canvas id="next"></canvas></div>
@@ -274,24 +275,28 @@ function act(k,on){if(!on){keys[k]=false;return}
 function over(timeUp){S.mode='over';S.timeUp=!!timeUp;for(const k in keys)keys[k]=false;S.cur=null;if(S.score>best){best=S.score;S.record=true;try{localStorage.setItem('puxh-best-60',best)}catch(e){}}tune([392,330,262,196],.18,'sawtooth',.07);panel()}
 /* ---------- 온라인 랭킹 ---------- */
 const DB=RANK_URL.trim().replace(/\/+$/,'');
-let mine='',ask=0;
+const TOP=50;                                             // 랭킹에 보여줄 기록 수
+let mine='',mineScore=0,ask=0;
 $('nick').oninput=e=>{const v=e.target.value.replace(/\D/g,'');if(v!==e.target.value)e.target.value=v}; // 숫자만. 여럿이 쓰는 PC를 생각해 저장하지 않는다
 async function call(path,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(DB+path,{...opt,signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function ranking(){const my=++ask;$('rank').replaceChildren();
   if(!DB){$('rm').textContent='랭킹이 아직 연결되지 않았어요';return}
   $('rm').textContent='랭킹 불러오는 중';
-  try{const d=await call('/scores.json?orderBy=%22score%22&limitToLast=10');if(my!==ask)return;
+  try{const d=await call('/scores.json?orderBy=%22score%22&limitToLast='+TOP);if(my!==ask)return;
     const a=Object.entries(d||{}).sort((p,q)=>q[1].score-p[1].score||p[1].at-q[1].at);
-    $('rm').textContent=a.length?'전체 랭킹 TOP 10':'아직 기록이 없어요. 첫 주인공이 되세요!';
-    $('rank').replaceChildren(...a.map(([id,v],i)=>{const li=document.createElement('li'),n=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b');n.style.fontStyle='normal';n.textContent=i+1;w.textContent=v.name;b.textContent=Number(v.score).toLocaleString();if(id===mine)li.className='me';li.append(n,w,b);return li}))
-  }catch(e){if(my===ask)$('rm').textContent='랭킹을 불러오지 못했어요'}}
+    $('rm').textContent=a.length?`전체 랭킹 TOP ${TOP}`:'아직 기록이 없어요. 첫 주인공이 되세요!';
+    $('rank').replaceChildren(...a.map(([id,v],i)=>{const li=document.createElement('li'),n=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b');n.style.fontStyle='normal';n.textContent=i+1;w.textContent=v.name;b.textContent=Number(v.score).toLocaleString();if(id===mine)li.className='me';li.append(n,w,b);return li}));
+    if(mine){let i=a.findIndex(v=>v[0]===mine);
+      if(i<0){const up=Object.entries(await call('/scores.json?orderBy=%22score%22&startAt='+mineScore)||{}),me=up.find(v=>v[0]===mine);if(my!==ask)return;if(me)i=up.filter(([,v])=>v.score>me[1].score||v.score===me[1].score&&v.at<me[1].at).length}
+      if(i>=0)$('my').textContent=`내 순위 ${(i+1).toLocaleString()}위`}
+  }catch(e){if(my===ask)$('rm').textContent=$('rank').children.length?'내 순위를 불러오지 못했어요':'랭킹을 불러오지 못했어요'}}
 $('rf').onsubmit=async e=>{e.preventDefault();const g=S,name=$('nick').value.trim();if(!/^\d{4,10}$/.test(name)){$('rm').textContent='학번은 숫자 4~10자리로 적어 주세요';$('nick').focus();return}if(g.sent||$('send').disabled)return;
   $('send').disabled=true;
-  try{const d=await call('/scores.json',{method:'POST',body:JSON.stringify({name,score:g.score,lines:g.lines,at:{'.sv':'timestamp'}})});g.sent=true;mine=d.name;$('nick').value='';if(S===g&&S.mode==='over'){$('rf').hidden=true;$('nick').blur();ranking()}}
+  try{const d=await call('/scores.json',{method:'POST',body:JSON.stringify({name,score:g.score,lines:g.lines,at:{'.sv':'timestamp'}})});g.sent=true;mine=d.name;mineScore=g.score;$('nick').value='';if(S===g&&S.mode==='over'){$('rf').hidden=true;$('nick').blur();ranking()}}
   catch(_){if(S===g)$('rm').textContent='등록하지 못했어요. 다시 눌러 주세요'}
   $('send').disabled=false};
 $('rb').onclick=e=>{e.currentTarget.blur();$('keys').style.display='none';$('rb').hidden=true;ranking()};
-function panel(){ask++;$('rm').textContent='';$('rank').replaceChildren();$('rf').hidden=!(DB&&S.mode==='over'&&S.score>0&&!S.sent);$('rb').hidden=!DB||S.mode!=='title';if(S.mode==='over'&&DB)ranking();
+function panel(){ask++;mine='';$('my').textContent='';$('over').scrollTop=0;$('rm').textContent='';$('rank').replaceChildren();$('rf').hidden=!(DB&&S.mode==='over'&&S.score>0&&!S.sent);$('rb').hidden=!DB||S.mode!=='title';if(S.mode==='over'&&DB)ranking();
   const m=S.mode;$('over').hidden=m==='play';$('pause').textContent=m==='pause'?'계속':'정지';if(m==='play')return;
   $('ot').textContent={title:'승객 여러분, 한 발씩 안으로!',pause:'잠시 정차 중',over:S.timeUp?'시간 끝! 문 닫습니다':'만차! 출발 못 해요'}[m];
   $('op').textContent={title:`${LIMIT/1000}초 동안 최대한 많이 하차시키세요. 미션에 성공하면 +${MISSION_TIME/1000}초!`,pause:'이어서 하려면 버튼을 누르세요.',over:`${S.score.toLocaleString()}점 · ${S.lines}줄 하차 · ${station()}역${S.record?' · 최고 기록!':''}`}[m];
