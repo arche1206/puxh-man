@@ -21,7 +21,7 @@ button:focus-visible{outline:3px solid var(--strip);outline-offset:2px}
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
- 
+
 <style>
 header{background:var(--ink);color:#fff;display:flex;align-items:center;gap:10px;padding:6px 14px;flex:none}
 header i{width:26px;height:26px;border-radius:50%;border:6px solid #1b9fd8;background:#fff;flex:none}
@@ -29,7 +29,7 @@ h1{font:400 clamp(22px,4vw,32px)/1.05 "Black Han Sans","IBM Plex Sans KR",sans-s
 header button{background:#30373d;color:#fff;height:44px;min-width:58px;border-radius:8px;padding:0 12px;font-size:14px}
 </style>
 <header><i></i><h1>puxh-man</h1><button id="snd">소리 켬</button><button id="pause">정지</button></header>
- 
+
 <style>
 main{flex:1;min-height:0;display:flex;justify-content:center;gap:clamp(5px,1.6vw,20px);padding:10px clamp(5px,1.5vw,20px)}
 aside{flex:1 1 0;max-width:168px;display:flex;flex-direction:column;gap:8px}
@@ -94,7 +94,7 @@ aside canvas{display:block;width:100%;margin:auto}
     <div><span>역</span><b id="lvl">1</b></div>
   </aside>
 </main>
- 
+
 <style>
 nav{display:none;flex:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:0 6px 10px}
 nav button{height:60px;border-radius:12px;background:#fff;font-size:15px;padding:0;box-shadow:0 4px 0 #0004;touch-action:none}
@@ -104,7 +104,7 @@ nav .p{background:var(--red);color:#fff}
 @media(pointer:coarse){#keys{display:none!important}}
 </style>
 <nav aria-label="조작 버튼"><button data-k="hold">보관</button><button data-k="left" aria-label="왼쪽">◀</button><button data-k="right" aria-label="오른쪽">▶</button><button data-k="down">내려</button><button data-k="rot">회전</button><button data-k="drop" class="p">밀기</button></nav>
- 
+
 <script>
 /* ★ 온라인 랭킹 주소: Firebase Realtime Database 주소를 따옴표 안에 붙여 넣으세요 ★ */
 const RANK_URL='https://puxh-man-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -112,7 +112,7 @@ const RANK_URL='https://puxh-man-default-rtdb.asia-southeast1.firebasedatabase.a
 <script>
 const $=i=>document.getElementById(i),W=10,H=22,HID=2,rnd=n=>Math.floor(Math.random()*n);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
- 
+
 /* ---------- 조정하기 쉬운 값 ---------- */
 const LIMIT=90000;                                        // 제한 시간 (ms)
 const LINES_PER_STATION=8;
@@ -134,7 +134,7 @@ const EVENTS={
   reverse: {name:'열차 역주행!',     warn:3000, dur:10000},
   drunk:   {name:'회식 단체 탑승!',  warn:3000, dur:12000}
 };
- 
+
 /* ---------- 블록: 1 직장인 2 유치원생 3 할머니 4 등산객 5 헤드폰 6 마스크 7 취객 ---------- */
 const COL=['','#33467f','#ffc42e','#d9548f','#f0702a','#2492d6','#3d9a63','#c7352f'];
 const SHAPE=[null,[[0,1],[1,1],[2,1],[3,1]],[[1,0],[2,0],[1,1],[2,1]],[[1,0],[0,1],[1,1],[2,1]],[[2,0],[0,1],[1,1],[2,1]],[[0,0],[0,1],[1,1],[2,1]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[1,1],[2,1]]];
@@ -143,7 +143,7 @@ const KJ=[[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],[[0,0],[1,0],[1,-1],[0,2],[1,2]],
 const KI=[[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],[[0,0],[-1,0],[2,0],[-1,2],[2,-1]],[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],[[0,0],[1,0],[-2,0],[1,-2],[-2,1]]];
 /* 칸 값 = 종류 | 이웃과 붙은 방향<<3 (위1 오른2 아래4 왼8) */
 const linked=c=>c.map(([x,y])=>{const h=(a,b)=>c.some(q=>q[0]===a&&q[1]===b);return[x,y,h(x,y-1)|h(x+1,y)<<1|h(x,y+1)<<2|h(x-1,y)<<3]});
- 
+
 const row0=()=>Array(W).fill(0);
 const crowdRow=hole=>row0().map((_,x)=>x===hole?0:1+rnd(7));
 let best=0;try{best=+localStorage.getItem('puxh-best-90')||0}catch(e){}
@@ -153,12 +153,12 @@ function fresh(mode){S={mode,board:Array.from({length:H},row0),bag:[],next:[],cu
   for(let i=0;i<4;i++)S.next.push(draw1())}
 const has=k=>S.evs.find(e=>e.k===k&&e.on);
 function draw1(){if(has('drunk'))return 6+rnd(2);if(!S.bag.length){S.bag=[1,2,3,4,5,6,7];for(let i=6;i>0;i--){const j=rnd(i+1);[S.bag[i],S.bag[j]]=[S.bag[j],S.bag[i]]}}return S.bag.pop()}
- 
+
 /* ---------- 소리 ---------- */
 let AC,mute=false;
 function tone(f,d=.08,type='square',at=0,v=.05){if(mute||!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
 const tune=(a,step=.09,type='triangle',v=.12)=>a.forEach((f,i)=>tone(f,step*1.8,type,i*step,v));
- 
+
 /* ---------- 규칙 ---------- */
 const hit=(p,dx=0,dy=0,r=p.r)=>cellsOf(p.t,r).some(([x,y])=>{x+=p.x+dx;y+=p.y+dy;return x<0||x>=W||y>=H||(y>=0&&S.board[y][x])});
 let fx=[],shake=0,push=null;
@@ -184,7 +184,7 @@ function lockIt(pushed){const p=S.cur;let out=true;
   const ms=has('mission');if(ms)ms.got+=n;
   exit(rows);
   const l=1+Math.floor(S.lines/LINES_PER_STATION);if(l>S.lvl){S.lvl=l;say(`${station()}역 도착`,5,1)}}
- 
+
 const station=()=>STATIONS[(S.lvl-1)%STATIONS.length];
 function exit(rows){S.clear={rows,t:0}}
 function finishExit(){for(const y of S.clear.rows){if(y>0)S.board[y-1]=S.board[y-1].map(c=>c&~(4<<3));if(y<H-1)S.board[y+1]=S.board[y+1].map(c=>c&~(1<<3))}
@@ -192,7 +192,7 @@ function finishExit(){for(const y of S.clear.rows){if(y>0)S.board[y-1]=S.board[y
 function lift(){let n=0;while(S.cur&&hit(S.cur)&&n++<H)S.cur.y--}
 function shove(hole){if(S.board[0].some(c=>c))return over();S.board.shift();S.board.push(crowdRow(hole));lift();shake=Math.max(shake,7);tone(120,.12,'sawtooth',0,.07)}
 const height=()=>{const y=S.board.findIndex(r=>r.some(c=>c));return y<0?0:H-y};
- 
+
 /* ---------- 이벤트 ---------- */
 const maxEvents=()=>1+MULTI.filter(v=>S.score>=v).length;
 function pickEvent(){const h=height(),a=['mission','mission','brake','dark','express'];if(S.score>=REVERSE_FROM)a.push('reverse','reverse');if(S.score>=DRUNK_FROM)a.push('drunk','drunk');if(h+rushRows(S.lvl)<=18)a.push('rush','rush');if(h>5)a.push('transfer');if(h>12)a.push('transfer','transfer');
@@ -220,7 +220,7 @@ function tickEvent(e,dt){e.t+=dt;
     if(e.got>=e.n){const p=500*S.lvl;S.score+=p;say(`미션 성공 +${p}`,6,1);tune([659,784,988,1319]);endEvent(e);if(S.board[H-1].some(c=>c))exit([H-1]);return}
     if(e.t>=e.dur){say('미션 실패! 승객 추가',6,1);tune([300,240,180],.14,'sawtooth',.06);const h=rnd(W);endEvent(e);shove(h);if(S.mode==='play')shove(h);return}}
   if(e.t>=e.dur){if(e.k==='rush'){const p=100*e.n*S.lvl;S.score+=p;say(`버텼다 +${p}`,7)}endEvent(e)}}
- 
+
 /* ---------- 진행 ---------- */
 const keys={};let das=0;
 function step(dt){
@@ -277,7 +277,7 @@ addEventListener('keyup',e=>{const k=MAP[e.code];if(k)act(k,false)});
 addEventListener('blur',()=>{if(S.mode==='play')toggle()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.mode==='play')toggle()});
 document.querySelectorAll('nav button').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();act(b.dataset.k,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>act(b.dataset.k,false);b.oncontextmenu=e=>e.preventDefault()});
- 
+
 /* ---------- 그림 ---------- */
 const disc=(g,x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
 function person(g,x,y,s,v,worry,body=true){const t=v&7,m=v>>3,u=s/20;g.save();g.translate(x,y);
@@ -344,7 +344,7 @@ function paint(dt){const w=C*W,h=C*(H-HID),now=performance.now(),dark=has('dark'
   if(S.mode==='play'&&S.left<=10000){g.globalAlpha=.32;g.fillStyle='#e8321e';g.font=`400 ${C*6}px "Black Han Sans","IBM Plex Sans KR",sans-serif`;g.fillText(Math.ceil(S.left/1000),w/2,h*.55);g.globalAlpha=1}
   fx=fx.filter(f=>(f.t+=dt)<1300);for(const f of fx){let z=C*(f.big?1.35:1);g.font=`400 ${z}px "Black Han Sans","IBM Plex Sans KR",sans-serif`;const mw=g.measureText(f.s).width;if(mw>w*.94)g.font=g.font.replace(/[\d.]+px/,z*w*.94/mw+'px');const Y=Math.max(2,f.y)*C-f.t/1300*C*1.5;g.globalAlpha=Math.min(1,(1300-f.t)/350);g.strokeStyle='#14181c';g.lineWidth=C*.28;g.strokeText(f.s,w/2,Y);g.fillStyle='#ffe14a';g.fillText(f.s,w/2,Y)}
   g.globalAlpha=1;g.restore()}
- 
+
 const put=(id,s)=>{s=String(s);const e=$(id);if(e.textContent!==s)e.textContent=s};
 function hud(){put('score',S.score.toLocaleString());put('lines',S.lines+'줄');put('best',Math.max(best,S.score).toLocaleString());put('lvl',S.lvl);const sec=Math.ceil(S.left/1000);put('ct',sec);$('cbar').style.transform=`scaleX(${S.left/LIMIT})`;$('clock').classList.toggle('hurry',sec<=10);
   const k=S.hold+'|'+S.held+'|'+S.next;if(k!==mini){mini=k;small('hold',[S.hold]);$('hold').style.opacity=S.held?.35:1;small('next',S.next.slice(0,3))}
@@ -374,4 +374,3 @@ if(hot?.ready)hot.ready(start);else start(hot?.data??{});
 </script>
 </body>
 </html>
- 
