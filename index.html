@@ -115,6 +115,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 조정하기 쉬운 값 ---------- */
 const LIMIT=90000;                                        // 제한 시간 (ms)
+const EARLY=30000,EARLY_LONG=.3;                          // 초반 30초: 긴 블록이 평소의 30%만 등장
 const LINES_PER_STATION=8;
 const FIRST_EVENT=7000;                                   // 첫 이벤트까지 (ms)
 const eventGap=lvl=>Math.max(4000,9000-lvl*600)+rnd(3000); // 이벤트 사이 간격 (ms)
@@ -152,7 +153,7 @@ function fresh(mode){S={mode,board:Array.from({length:H},row0),bag:[],next:[],cu
   if(mode==='title')for(let y=H-7;y<H;y++)S.board[y]=row0().map(()=>rnd(7-(H-y)+3)===0||(y<H-5&&rnd(2))?0:1+rnd(7));
   for(let i=0;i<4;i++)S.next.push(draw1())}
 const has=k=>S.evs.find(e=>e.k===k&&e.on);
-function draw1(){if(has('drunk'))return 6+rnd(2);if(!S.bag.length){S.bag=[1,2,3,4,5,6,7];for(let i=6;i>0;i--){const j=rnd(i+1);[S.bag[i],S.bag[j]]=[S.bag[j],S.bag[i]]}}return S.bag.pop()}
+function draw1(){if(has('drunk'))return 6+rnd(2);if(!S.bag.length){S.bag=[1,2,3,4,5,6,7];for(let i=6;i>0;i--){const j=rnd(i+1);[S.bag[i],S.bag[j]]=[S.bag[j],S.bag[i]]}}const t=S.bag.pop();return t===1&&LIMIT-S.left<EARLY&&Math.random()>EARLY_LONG?2+rnd(6):t}
 
 /* ---------- 소리 ---------- */
 let AC,mute=false;
