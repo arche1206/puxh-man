@@ -53,6 +53,8 @@ aside canvas{display:block;width:100%;margin:auto}
 #clock{position:relative;height:38px;margin-bottom:6px;border-radius:5px;background:#2b3238;overflow:hidden;color:#fff;text-align:center}
 #cbar{position:absolute;inset:0;background:#0b7fb3;transform-origin:left}
 #clock b{position:relative;font:400 30px/38px "Black Han Sans","IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+@keyframes blink{50%{background:#ffe14a;color:#14181c}}
+#clock.alert,#clock.alert #cbar{background:var(--red)}#clock.alert b{display:block;animation:blink .3s 5}
 #clock.plus{background:var(--strip)}#clock.plus #cbar{background:var(--strip)}#clock.plus b{color:#14181c!important}
 #clock.hurry:not(.plus) #cbar{background:var(--red)}#clock.hurry b{color:#ffe14a}
 #led.two li{font-size:12px}
@@ -63,7 +65,8 @@ aside canvas{display:block;width:100%;margin:auto}
 #over p{margin:0;font-size:15px;word-break:keep-all}
 #over dl{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin:0;font-size:14px;text-align:left}
 #over dt{font-weight:700;color:#ffd21f}#over dd{margin:0}
-#rf{display:flex;gap:6px;width:100%;max-width:260px}#rf[hidden]{display:none}
+#rf label{flex:1 0 100%;font-size:15px;word-break:keep-all}
+#rf{display:flex;flex-wrap:wrap;gap:6px;width:100%;max-width:260px}#rf[hidden]{display:none}
 #nick{flex:1;height:44px;border:0;border-radius:8px;padding:0 10px;font:500 16px/1 inherit;font-family:inherit;background:#fff;color:#14181c;user-select:text;-webkit-user-select:text}
 #send{background:var(--strip);color:#14181c;border-radius:8px;padding:0 12px;height:44px;flex:none}
 #rb{background:#3a4249;color:#fff;border-radius:10px;min-height:44px;padding:0 18px;font-size:15px;flex:none}#rb[hidden]{display:none}
@@ -87,7 +90,7 @@ aside canvas{display:block;width:100%;margin:auto}
     <canvas id="game"></canvas>
     <div id="over"><h2 id="ot"></h2><p id="op"></p>
       <dl id="keys"></dl>
-      <form id="rf" hidden><input id="nick" maxlength="10" placeholder="닉네임" aria-label="닉네임" autocomplete="off"><button id="send">등록</button></form>
+      <form id="rf" hidden><label for="nick">학번을 적고 랭킹에 등록하세요</label><input id="nick" maxlength="10" inputmode="numeric" placeholder="학번" autocomplete="off"><button id="send">등록</button></form>
       <button id="go">출근 시작</button><button id="rb" type="button">랭킹 보기</button>
       <p id="rm" role="status"></p><ol id="rank"></ol></div>
   </section>
@@ -139,6 +142,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- 조정하기 쉬운 값 ---------- */
 const LIMIT=60000,MISSION_TIME=5000;                      // 제한 시간, 미션 성공 시 추가 시간 (ms)
+const ALERTS=[30,15];                                     // 남은 시간 알림 (초)
 const EARLY=30000,EARLY_LONG=.3;                          // 초반 30초: 긴 블록이 평소의 30%만 등장
 const LINES_PER_STATION=8;
 const FIRST_EVENT=7000;                                   // 첫 이벤트까지 (ms)
@@ -251,6 +255,7 @@ const keys={};let das=0;
 function step(dt){
   const was=Math.ceil(S.left/1000);S.left=Math.max(0,S.left-dt);S.played+=dt;const now=Math.ceil(S.left/1000);
   const ms=has('mission');if(!S.left&&!(ms&&ms.got>=ms.n))return over(true); // 막판에 성공한 미션은 시간을 받는다
+  if(ALERTS.some(a=>was>a&&now<=a)){say(`${now}초 남았어요!`,4,1);tune([988,784,988,784],.12,'square',.07);$('clock').classList.add('alert');setTimeout(()=>$('clock').classList.remove('alert'),1500)}
   if(now<was&&now<=10)tone(now<=3?1200:880,.09,'square',0,.06);
   if(S.clear){S.clear.t+=dt;if(S.clear.t>380)finishExit();return}
   S.time+=dt;tickEvents(dt);if(S.mode!=='play'||S.clear||!S.cur)return;
@@ -269,7 +274,7 @@ function over(timeUp){S.mode='over';S.timeUp=!!timeUp;for(const k in keys)keys[k
 /* ---------- 온라인 랭킹 ---------- */
 const DB=RANK_URL.trim().replace(/\/+$/,'');
 let mine='',ask=0;
-try{$('nick').value=localStorage.getItem('puxh-nick')||''}catch(e){}
+$('nick').oninput=e=>{const v=e.target.value.replace(/\D/g,'');if(v!==e.target.value)e.target.value=v}; // 숫자만. 여럿이 쓰는 PC를 생각해 저장하지 않는다
 async function call(path,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(DB+path,{...opt,signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function ranking(){const my=++ask;$('rank').replaceChildren();
   if(!DB){$('rm').textContent='랭킹이 아직 연결되지 않았어요';return}
@@ -279,9 +284,9 @@ async function ranking(){const my=++ask;$('rank').replaceChildren();
     $('rm').textContent=a.length?'전체 랭킹 TOP 10':'아직 기록이 없어요. 첫 주인공이 되세요!';
     $('rank').replaceChildren(...a.map(([id,v],i)=>{const li=document.createElement('li'),n=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b');n.style.fontStyle='normal';n.textContent=i+1;w.textContent=v.name;b.textContent=Number(v.score).toLocaleString();if(id===mine)li.className='me';li.append(n,w,b);return li}))
   }catch(e){if(my===ask)$('rm').textContent='랭킹을 불러오지 못했어요'}}
-$('rf').onsubmit=async e=>{e.preventDefault();const g=S,name=$('nick').value.trim().slice(0,10);if(!name){$('nick').focus();return}if(g.sent||$('send').disabled)return;
-  $('send').disabled=true;try{localStorage.setItem('puxh-nick',name)}catch(_){}
-  try{const d=await call('/scores.json',{method:'POST',body:JSON.stringify({name,score:g.score,lines:g.lines,at:{'.sv':'timestamp'}})});g.sent=true;mine=d.name;if(S===g&&S.mode==='over'){$('rf').hidden=true;$('nick').blur();ranking()}}
+$('rf').onsubmit=async e=>{e.preventDefault();const g=S,name=$('nick').value.trim();if(!/^\d{4,10}$/.test(name)){$('rm').textContent='학번은 숫자 4~10자리로 적어 주세요';$('nick').focus();return}if(g.sent||$('send').disabled)return;
+  $('send').disabled=true;
+  try{const d=await call('/scores.json',{method:'POST',body:JSON.stringify({name,score:g.score,lines:g.lines,at:{'.sv':'timestamp'}})});g.sent=true;mine=d.name;$('nick').value='';if(S===g&&S.mode==='over'){$('rf').hidden=true;$('nick').blur();ranking()}}
   catch(_){if(S===g)$('rm').textContent='등록하지 못했어요. 다시 눌러 주세요'}
   $('send').disabled=false};
 $('rb').onclick=e=>{e.currentTarget.blur();$('keys').style.display='none';$('rb').hidden=true;ranking()};
