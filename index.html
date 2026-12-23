@@ -55,6 +55,15 @@ aside canvas{display:block;width:100%;margin:auto}
 #over p{margin:0;font-size:15px;word-break:keep-all}
 #over dl{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin:0;font-size:14px;text-align:left}
 #over dt{font-weight:700;color:#ffd21f}#over dd{margin:0}
+#rf{display:flex;gap:6px;width:100%;max-width:260px}#rf[hidden]{display:none}
+#nick{flex:1;height:44px;border:0;border-radius:8px;padding:0 10px;font:500 16px/1 inherit;font-family:inherit;background:#fff;color:#14181c;user-select:text;-webkit-user-select:text}
+#send{background:var(--strip);color:#14181c;border-radius:8px;padding:0 12px;height:44px;flex:none}
+#rb{background:#3a4249;color:#fff;border-radius:10px;min-height:44px;padding:0 18px;font-size:15px;flex:none}#rb[hidden]{display:none}
+#rm:empty,#rank:empty{display:none}
+#rank{list-style:none;margin:0;padding:0;width:100%;max-width:280px;font-size:14px;flex:none}
+#rank li{display:grid;grid-template-columns:1.7em minmax(0,1fr) auto;gap:6px;padding:5px 6px;text-align:left;border-bottom:1px solid #ffffff26}
+#rank span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rank b{font-variant-numeric:tabular-nums}
+#rank .me{background:var(--strip);color:#14181c;border-radius:5px}
 #go{background:var(--red);color:#fff;border-radius:10px;min-height:50px;padding:0 24px;font-size:19px;flex:none}
 </style>
 <main>
@@ -69,7 +78,9 @@ aside canvas{display:block;width:100%;margin:auto}
     <canvas id="game"></canvas>
     <div id="over"><h2 id="ot"></h2><p id="op"></p>
       <dl id="keys"><dt>← →</dt><dd>이동</dd><dt>↑ / Z</dt><dd>회전 / 반대로</dd><dt>↓</dt><dd>빨리 내리기</dd><dt>스페이스</dt><dd>밀어 넣기</dd><dt>C</dt><dd>보관</dd><dt>P</dt><dd>정지</dd></dl>
-      <button id="go">출근 시작</button></div>
+      <form id="rf" hidden><input id="nick" maxlength="10" placeholder="닉네임" aria-label="닉네임" autocomplete="off"><button id="send">등록</button></form>
+      <button id="go">출근 시작</button><button id="rb" type="button">랭킹 보기</button>
+      <p id="rm" role="status"></p><ol id="rank"></ol></div>
   </section>
   <aside>
     <div><span>다음 승객</span><canvas id="next"></canvas></div>
@@ -87,6 +98,10 @@ nav .p{background:var(--red);color:#fff}
 </style>
 <nav aria-label="조작 버튼"><button data-k="hold">보관</button><button data-k="left" aria-label="왼쪽">◀</button><button data-k="right" aria-label="오른쪽">▶</button><button data-k="down">내려</button><button data-k="rot">회전</button><button data-k="drop" class="p">밀기</button></nav>
 
+<script>
+/* ★ 온라인 랭킹 주소: Firebase Realtime Database 주소를 따옴표 안에 붙여 넣으세요 ★ */
+const RANK_URL='https://puxh-man-default-rtdb.asia-southeast1.firebasedatabase.app';
+</script>
 <script>
 const $=i=>document.getElementById(i),W=10,H=22,HID=2,rnd=n=>Math.floor(Math.random()*n);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -211,7 +226,27 @@ function act(k,on){if(!on){keys[k]=false;return}
   else if(k==='down'){keys.down=true;soft()}
   else if(k==='rot')rotate(1);else if(k==='ccw')rotate(-1);else if(k==='drop')hard();else if(k==='hold')hold()}
 function over(){S.mode='over';S.cur=null;if(S.score>best){best=S.score;S.record=true;try{localStorage.setItem('pushman-best',best)}catch(e){}}tune([392,330,262,196],.18,'sawtooth',.07);panel()}
-function panel(){const m=S.mode;$('over').hidden=m==='play';$('pause').textContent=m==='pause'?'계속':'정지';if(m==='play')return;
+/* ---------- 온라인 랭킹 ---------- */
+const DB=RANK_URL.trim().replace(/\/+$/,'');
+let mine='',ask=0;
+try{$('nick').value=localStorage.getItem('puxh-nick')||''}catch(e){}
+async function call(path,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(DB+path,{...opt,signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function ranking(){const my=++ask;$('rank').replaceChildren();
+  if(!DB){$('rm').textContent='랭킹이 아직 연결되지 않았어요';return}
+  $('rm').textContent='랭킹 불러오는 중';
+  try{const d=await call('/scores.json?orderBy=%22score%22&limitToLast=10');if(my!==ask)return;
+    const a=Object.entries(d||{}).sort((p,q)=>q[1].score-p[1].score||p[1].at-q[1].at);
+    $('rm').textContent=a.length?'전체 랭킹 TOP 10':'아직 기록이 없어요. 첫 주인공이 되세요!';
+    $('rank').replaceChildren(...a.map(([id,v],i)=>{const li=document.createElement('li'),n=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b');n.style.fontStyle='normal';n.textContent=i+1;w.textContent=v.name;b.textContent=Number(v.score).toLocaleString();if(id===mine)li.className='me';li.append(n,w,b);return li}))
+  }catch(e){if(my===ask)$('rm').textContent='랭킹을 불러오지 못했어요'}}
+$('rf').onsubmit=async e=>{e.preventDefault();const g=S,name=$('nick').value.trim().slice(0,10);if(!name){$('nick').focus();return}if(g.sent||$('send').disabled)return;
+  $('send').disabled=true;try{localStorage.setItem('puxh-nick',name)}catch(_){}
+  try{const d=await call('/scores.json',{method:'POST',body:JSON.stringify({name,score:g.score,lines:g.lines,at:{'.sv':'timestamp'}})});g.sent=true;mine=d.name;if(S===g&&S.mode==='over'){$('rf').hidden=true;$('nick').blur();ranking()}}
+  catch(_){if(S===g)$('rm').textContent='등록하지 못했어요. 다시 눌러 주세요'}
+  $('send').disabled=false};
+$('rb').onclick=e=>{e.currentTarget.blur();$('keys').style.display='none';$('rb').hidden=true;ranking()};
+function panel(){ask++;$('rm').textContent='';$('rank').replaceChildren();$('rf').hidden=!(DB&&S.mode==='over'&&S.score>0&&!S.sent);$('rb').hidden=S.mode!=='title';if(S.mode==='over'&&DB)ranking();
+  const m=S.mode;$('over').hidden=m==='play';$('pause').textContent=m==='pause'?'계속':'정지';if(m==='play')return;
   $('ot').textContent={title:'승객 여러분, 한 발씩 안으로!',pause:'잠시 정차 중',over:'만차! 출발 못 해요'}[m];
   $('op').textContent={title:'가로 한 줄을 꽉 채우면 하차. 돌발 상황에 대비하세요.',pause:'이어서 하려면 버튼을 누르세요.',over:`${S.score.toLocaleString()}점 · ${S.lines}줄 하차 · ${station()}역${S.record?' · 최고 기록!':''}`}[m];
   $('keys').style.display=m==='over'?'none':'';$('go').textContent={title:'출근 시작',pause:'계속하기',over:'다시 출근'}[m]}
@@ -220,7 +255,7 @@ $('go').onclick=e=>{e.currentTarget.blur();try{AC=AC||new AudioContext();AC.resu
 $('pause').onclick=e=>{e.currentTarget.blur();toggle()};
 $('snd').onclick=e=>{mute=!mute;e.currentTarget.textContent=mute?'소리 끔':'소리 켬';e.currentTarget.blur()};
 const MAP={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rot',KeyX:'rot',KeyZ:'ccw',Space:'drop',KeyC:'hold',ShiftLeft:'hold'};
-addEventListener('keydown',e=>{if(e.code==='KeyP'||e.code==='Escape'){if(!e.repeat)toggle();return}
+addEventListener('keydown',e=>{if(e.target.id==='nick')return;if(e.code==='KeyP'||e.code==='Escape'){if(!e.repeat)toggle();return}
   if(e.code==='Enter'&&S.mode!=='play'&&e.target===document.body)return $('go').click();
   const k=MAP[e.code];if(!k||S.mode!=='play'||e.ctrlKey||e.metaKey)return;e.preventDefault();if(!e.repeat)act(k,true)});
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k)act(k,false)});
@@ -287,7 +322,7 @@ function paint(dt){const w=C*W,h=C*(H-HID),now=performance.now(),dark=has('dark'
     if(e.k==='brake'){g.fillStyle='#e8321e';for(let i=0;i<3;i++){const X=(3.4+i*1.6)*C+e.dir*C*.4*Math.sin(now/120),Y=4*C;g.beginPath();g.moveTo(X-e.dir*C*.6,Y-C*.8);g.lineTo(X+e.dir*C*.6,Y);g.lineTo(X-e.dir*C*.6,Y+C*.8);g.fill()}}}
   g.textAlign='center';g.lineJoin='round';fx=fx.filter(f=>(f.t+=dt)<1300);for(const f of fx){let z=C*(f.big?1.35:1);g.font=`400 ${z}px "Black Han Sans","IBM Plex Sans KR",sans-serif`;const mw=g.measureText(f.s).width;if(mw>w*.94)g.font=g.font.replace(/[\d.]+px/,z*w*.94/mw+'px');const Y=Math.max(2,f.y)*C-f.t/1300*C*1.5;g.globalAlpha=Math.min(1,(1300-f.t)/350);g.strokeStyle='#14181c';g.lineWidth=C*.28;g.strokeText(f.s,w/2,Y);g.fillStyle='#ffe14a';g.fillText(f.s,w/2,Y)}
   g.globalAlpha=1;g.restore()}
-function lights([x,y],e,w,h){const a=Math.min(1,e.t/250,(e.dur-e.t)/400),q=g.createRadialGradient(x,y,C*1.5,x,y,C*5.5);q.addColorStop(0,'rgba(8,8,14,0)');q.addColorStop(1,`rgba(8,8,14,${.9*a})`);g.fillStyle=q;g.fillRect(-20,-20,w+40,h+40)}
+function lights([x,y],e,w,h){const a=Math.min(1,e.t/250,(e.dur-e.t)/400),q=g.createRadialGradient(x,y,C*.9,x,y,C*3.4);q.addColorStop(0,'rgba(8,8,14,0)');q.addColorStop(1,`rgba(8,8,14,${a})`);g.fillStyle=q;g.fillRect(-20,-20,w+40,h+40)}
 
 const put=(id,s)=>{s=String(s);const e=$(id);if(e.textContent!==s)e.textContent=s};
 function hud(){put('score',S.score.toLocaleString());put('lines',S.lines+'줄');put('best',Math.max(best,S.score).toLocaleString());put('lvl',S.lvl);
